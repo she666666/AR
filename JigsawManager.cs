@@ -26,6 +26,10 @@ public class JigsawManager : MonoBehaviour
     public GameObject resultColorImage;
     public Sprite resultSprite;
 
+    // Stage9: 当前关卡的数据（由 GuessLevelController 传入时优先使用，旧无参调用仍回退原第一关字段）。
+    private Sprite[] activePieces;
+    private Sprite activeResultSprite;
+
     private int totalPieces;
     private bool isPlaying = false;
     private bool isGameOver = false;
@@ -36,6 +40,19 @@ public class JigsawManager : MonoBehaviour
 
     public void StartLevel()
     {
+        StartLevel(piecesSprites, resultSprite);
+    }
+
+    // Stage9: 每关独立九片 + 完整结果图；原第一关由 jigsawLevels[0] 传入原九片。
+    public void StartLevel(Sprite[] levelPieces, Sprite levelResultSprite)
+    {
+        if (levelPieces == null || levelPieces.Length != 9)
+        {
+            Debug.LogError("[Jigsaw] 需要九块拼图，当前数量: " + (levelPieces == null ? 0 : levelPieces.Length));
+            return;
+        }
+        activePieces = levelPieces;
+        activeResultSprite = levelResultSprite;
         StopAllCoroutines();
         gameObject.SetActive(true);
         StartCoroutine(LevelSequence());
@@ -57,7 +74,16 @@ public class JigsawManager : MonoBehaviour
         if (gameTimerText != null) gameTimerText.gameObject.SetActive(false);
         if (scatterArea != null) scatterArea.gameObject.SetActive(false);
 
-        if (previewImageObj != null) previewImageObj.SetActive(true);
+        if (previewImageObj != null)
+        {
+            previewImageObj.SetActive(true);
+            Image previewImage = previewImageObj.GetComponent<Image>();
+            if (previewImage != null)
+            {
+                previewImage.sprite = activeResultSprite != null ? activeResultSprite : resultSprite;
+                previewImage.preserveAspect = true;
+            }
+        }
 
         for (int i = 5; i > 0; i--)
         {
@@ -94,12 +120,17 @@ public class JigsawManager : MonoBehaviour
 
     private void InitJigsaw()
     {
-        totalPieces = piecesSprites.Length;
+        Sprite[] levelPieces = (activePieces != null && activePieces.Length > 0) ? activePieces : piecesSprites;
+        totalPieces = levelPieces == null ? 0 : levelPieces.Length;
         if (totalPieces == 0) return;
 
         int gridSize = Mathf.RoundToInt(Mathf.Sqrt(totalPieces));
-        float pieceWidth = 200f;
         float pieceHeight = 200f;
+        float pieceWidth = 200f;
+        // Stage9: 按完整图比例决定每片宽高，避免新增的竖版/横版皮影被强制压成正方形。
+        Sprite fullSprite = activeResultSprite != null ? activeResultSprite : resultSprite;
+        if (fullSprite != null && fullSprite.rect.height > 0f)
+            pieceWidth = pieceHeight * (fullSprite.rect.width / fullSprite.rect.height);
 
         for (int i = 0; i < totalPieces; i++)
         {
@@ -107,11 +138,11 @@ public class JigsawManager : MonoBehaviour
             pieceObj.transform.SetAsLastSibling();
 
             Image img = pieceObj.GetComponent<Image>();
-            img.sprite = piecesSprites[i];
+            img.sprite = levelPieces[i];
             img.color = new Color(1, 1, 1, 1);
 
             RectTransform rect = pieceObj.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(200, 200);
+            rect.sizeDelta = new Vector2(pieceWidth, pieceHeight);
             rect.localScale = Vector3.one;
 
             JigsawPiece pieceScript = pieceObj.GetComponent<JigsawPiece>();
@@ -163,7 +194,12 @@ public class JigsawManager : MonoBehaviour
             {
                 resultColorImage.SetActive(true);
                 Image img = resultColorImage.GetComponent<Image>();
-                if (img != null && resultSprite != null) img.sprite = resultSprite;
+                Sprite finalSprite = activeResultSprite != null ? activeResultSprite : resultSprite;
+                if (img != null && finalSprite != null)
+                {
+                    img.sprite = finalSprite;
+                    img.preserveAspect = true;
+                }
             }
         }
         else

@@ -17,6 +17,9 @@ public class GuessLevelController : MonoBehaviour
     public GameObject jigsawGameObject; // 挂载了 JigsawManager 的拼图游戏总控制器物体
     public int jigsawLevelIndex = 0;    // 指定哪一关是拼图关（0 代表第 1 关，1 代表第 2 关，以此类推）
 
+    [Header("九关独立拼图（每关必须9片；索引0=第一关，索引1-8=新增的8张皮影）")]
+    public JigsawLevelData[] jigsawLevels;
+
     [Header("音效设置")]
     public AudioSource clickAudioSource;
     public AudioClip clickSoundClip;
@@ -55,11 +58,14 @@ public class GuessLevelController : MonoBehaviour
         // 不管进哪一关，先把普通图片藏起来（防止跨关卡残留）
         if (levelContentImage != null) levelContentImage.gameObject.SetActive(false);
 
-        // 判断是不是拼图关
-        if (levelIndex == jigsawLevelIndex)
+        // 判断是不是拼图关：优先使用每关独立九片数据；若未配置则回退旧版单关逻辑。
+        JigsawLevelData jigsaw = (jigsawLevels != null && levelIndex >= 0 && levelIndex < jigsawLevels.Length) ? jigsawLevels[levelIndex] : null;
+        bool hasLevelJigsaw = jigsawGameObject != null && jigsaw != null && jigsaw.pieces != null && jigsaw.pieces.Length == 9;
+        if (jigsawGameObject != null && (hasLevelJigsaw || levelIndex == jigsawLevelIndex))
         {
-            if (jigsawGameObject != null) jigsawGameObject.SetActive(true);
-            JigsawManager.Instance.StartLevel();
+            jigsawGameObject.SetActive(true);
+            if (hasLevelJigsaw) JigsawManager.Instance.StartLevel(jigsaw.pieces, jigsaw.resultSprite);
+            else JigsawManager.Instance.StartLevel();
         }
         else
         {
@@ -105,7 +111,8 @@ public class GuessLevelController : MonoBehaviour
         PlayClickSound();
         int nextIndex = currentLevelIndex + 1;
 
-        if (nextIndex < 8) // 假设共有 8 关
+        int totalLevels = (jigsawLevels != null && jigsawLevels.Length > 0) ? jigsawLevels.Length : 8;
+        if (nextIndex < totalLevels) // 配置九关数据时支持到第九关，否则保持原8关
         {
             OpenLevel(nextIndex);
         }

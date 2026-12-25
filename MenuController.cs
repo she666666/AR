@@ -29,6 +29,13 @@ public class MenuController : MonoBehaviour
     public void OnMenuButtonClicked(string sceneName)
     {
         if (isClicking) return;
+        // Stage11：旧“设置”按钮已改为AR；原序列化回调参数为空，点击后进入新版 Start。
+        if (string.IsNullOrWhiteSpace(sceneName)) sceneName = "00_Start";
+        if (!Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            Debug.LogWarning("[LegacyMenu] 无效或未加入Build Settings的场景，忽略跳转: '" + sceneName + "'");
+            return;
+        }
         isClicking = true;
 
         if (clickAudioSource != null && clickSoundClip != null)
@@ -58,6 +65,13 @@ public class MenuController : MonoBehaviour
         // 4. 异步加载目标场景
         Debug.Log("正在跳转到场景: " + sceneName);
         AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName);
+        if (operation == null)
+        {
+            isClicking = false;
+            Debug.LogError("[LegacyMenu] 无法加载场景: " + sceneName);
+            if (fadeScreen != null) { color.a = 0f; fadeScreen.color = color; }
+            yield break;
+        }
         operation.allowSceneActivation = true;
     }
 }
